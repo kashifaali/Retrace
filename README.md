@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Retrace
 
 A private viewer for your Google Maps Timeline: an interactive map, a dashboard, a
@@ -143,3 +144,6 @@ npm test
 npm run typecheck
 npm run lint
 ```
+=======
+# Retrace
+>>>>>>> origin/main
