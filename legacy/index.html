@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Privacy guard enforced by the browser: no fetch/XHR/beacons at all
+       (connect-src 'none'), and the only outside host is the map tile server. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta name="color-scheme" content="dark">
+  <title>Retrace: your Timeline, on your computer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23131c1f'/%3E%3Cpath d='M8 23c0-9 16-5 16-14' fill='none' stroke='%2300a888' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='24' cy='9' r='4' fill='%23f3ead3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <!-- ============ Start screen ============ -->
+  <main id="welcome" class="welcome">
+    <div class="welcome-intro">
+      <p class="brand">Retrace</p>
+      <h1>See where your days went.</h1>
+      <p class="lede">Open your Google Maps Timeline export to explore visits, journeys and routes. The file is read in this browser tab and is never uploaded.</p>
+      <button id="go-back" class="button" type="button" hidden>Back to my timeline</button>
+    </div>
+
+    <div class="welcome-panel">
+      <div id="dropzone" class="dropzone">
+        <input id="file-input" class="visually-hidden" type="file" multiple accept=".json,.zip,application/json,application/zip">
+        <label for="file-input" class="button primary">Choose Timeline file</label>
+        <p>or drop a .json or .zip here. Select several files to combine them.</p>
+        <p id="load-status" class="load-status" role="status"></p>
+      </div>
+
+      <div id="load-error" class="load-error" role="alert" hidden></div>
+
+      <div id="file-notice" class="load-error" role="note" hidden>
+        <strong>The street map needs the local server</strong>
+        <p>You opened this page straight from disk, and OpenStreetMap blocks map images for pages opened that way. In a terminal in this folder, run <code>./start.sh</code> to open the app with streets. Without it, your routes appear on a plain background.</p>
+      </div>
+
+      <label class="check">
+        <input id="tiles-consent" type="checkbox" checked>
+        <span><strong>Show street map background</strong>
+          Map images come from OpenStreetMap. Its servers will see your IP address and which map area you are viewing. Your Timeline file is not sent. Turn this off to stay fully offline.</span>
+      </label>
+
+      <details id="export-help">
+        <summary>How to get your Timeline file</summary>
+        <h2>Android</h2>
+        <ol>
+          <li>Open the phone’s Settings, not Google Maps.</li>
+          <li>Go to Location, Location services, Timeline.</li>
+          <li>Tap Export Timeline data and save the file.</li>
+          <li>Copy that .json file to this computer.</li>
+        </ol>
+        <h2>iPhone</h2>
+        <ol>
+          <li>In Google Maps, tap your picture, then Settings.</li>
+          <li>Open Personal content (or Location and privacy).</li>
+          <li>Tap Export Timeline data and save the file.</li>
+        </ol>
+        <p>Menu names vary a little between versions. Google Takeout no longer includes visits or routes stored on your phone; older Takeout downloads that do contain them still work here.</p>
+      </details>
+    </div>
+  </main>
+
+  <!-- ============ Main application ============ -->
+  <div id="app" class="app" hidden>
+    <aside class="sidebar">
+      <header class="side-head">
+        <p class="brand">Retrace</p>
+        <button id="open-another" class="text-button" type="button">Open another file</button>
+      </header>
+
+      <section class="filters" aria-label="Filters">
+        <div class="field">
+          <label for="month">Month</label>
+          <select id="month"></select>
+        </div>
+        <div class="field">
+          <label for="day">Date</label>
+          <div class="day-picker">
+            <button id="prev-day" type="button" class="icon-button" aria-label="Previous day with data"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>
+            <input id="day" type="date">
+            <button id="next-day" type="button" class="icon-button" aria-label="Next day with data"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
+          </div>
+        </div>
+        <button id="clear-filters" class="text-button" type="button">Show all dates</button>
+      </section>
+
+      <section class="timeline-panel" aria-labelledby="timeline-title">
+        <h2 id="timeline-title">Timeline</h2>
+        <div id="timeline" class="timeline" tabindex="0" role="region" aria-labelledby="timeline-title"></div>
+      </section>
+    </aside>
+
+    <main class="main">
+      <p id="sample-banner" class="sample-banner" hidden>This is fictional sample data, not a real person’s history.</p>
+
+      <section class="overview" aria-labelledby="period">
+        <h1 id="period"></h1>
+        <p id="available" class="available"></p>
+        <dl id="tiles" class="tiles"></dl>
+      </section>
+
+      <section id="empty" class="empty" hidden>
+        <h2 id="empty-title"></h2>
+        <p>Your export has no visits or journeys for this period. Timeline may have been off, or the data was deleted.</p>
+        <div id="empty-actions" class="empty-actions"></div>
+      </section>
+
+      <section class="map-panel" aria-label="Map and playback">
+        <div class="map-wrap">
+          <div id="map" role="region" aria-label="Interactive map of your visits and journeys"></div>
+          <div id="clock" class="clock" hidden>
+            <strong id="clock-time"></strong>
+            <span id="clock-day"></span>
+            <span id="clock-what"></span>
+          </div>
+          <p id="map-message" class="map-message" role="status" hidden></p>
+        </div>
+
+        <div class="player" role="group" aria-label="Journey playback">
+          <div class="player-row">
+            <button id="play" type="button" class="button primary play">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path class="i-play" d="M4 2.5v11l9-5.5z"/><path class="i-pause" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg>
+              <span id="play-label">Play</span>
+            </button>
+            <button id="restart" type="button" class="button">Restart</button>
+            <input id="progress" type="range" min="0" max="1000" value="0" aria-label="Playback position">
+          </div>
+          <div class="player-row options">
+            <div class="field inline grow">
+              <label for="scope">What to play</label>
+              <select id="scope"></select>
+            </div>
+            <div class="field inline">
+              <label for="speed">Speed</label>
+              <select id="speed">
+                <option value="0.5">0.5×</option>
+                <option value="1" selected>1×</option>
+                <option value="2">2×</option>
+                <option value="4">4×</option>
+                <option value="8">8×</option>
+                <option value="16">16×</option>
+              </select>
+            </div>
+            <label class="check small"><input id="follow" type="checkbox" checked><span>Follow on map</span></label>
+          </div>
+        </div>
+
+        <div class="legend">
+          <ul>
+            <li><i class="key recorded"></i><span>Recorded points <b id="n-recorded"></b></span></li>
+            <li id="inferred-key"><i class="key inferred"></i><span>Inferred by Google <b id="n-inferred"></b></span></li>
+            <li><i class="key approx"></i><span>Approximation, not the exact route <b id="n-approx"></b></span></li>
+          </ul>
+          <p>Counts are journeys. Dotted lines join known locations across a gap; the real path between them is not in your export.</p>
+          <label class="check small"><input id="tiles-toggle" type="checkbox"><span>Street map background (OpenStreetMap sees your IP address and the area shown)</span></label>
+        </div>
+      </section>
+
+      <div id="review" class="review">
+        <ul id="highlights" class="highlights" aria-label="Highlights"></ul>
+        <section class="panel wide" aria-labelledby="distance-title">
+          <h2 id="distance-title">Distance travelled</h2>
+          <p id="distance-note" class="panel-note"></p>
+          <div id="distance-chart"></div>
+        </section>
+        <section class="panel" aria-labelledby="places-title">
+          <h2 id="places-title">Where you spent time</h2>
+          <div id="places-chart"></div>
+        </section>
+        <section class="panel" aria-labelledby="modes-title">
+          <h2 id="modes-title">How you got around</h2>
+          <div id="modes-chart"></div>
+        </section>
+      </div>
+
+      <footer id="file-info" class="file-info"></footer>
+    </main>
+  </div>
+
+  <noscript>This page needs JavaScript to read your Timeline file.</noscript>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="vendor/jszip/jszip.min.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/parser.js"></script>
+  <script src="js/loader.js"></script>
+  <script src="js/stats.js"></script>
+  <script src="js/route.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/timeline.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

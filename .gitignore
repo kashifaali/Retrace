@@ -1,0 +1,31 @@
+# ---- Personal location data: never commit ----
+*.zip
+*.tgz
+*.kml
+*.kmz
+*.gpx
+Takeout/
+takeout*/
+Timeline/
+private/
+data/
+
+# Ignore every JSON file, then allow only project files and the fictional sample.
+# (Timeline.json, location-history.json, Records.json, Settings.json, ...)
+*.json
+!/package.json
+!/package-lock.json
+!/tsconfig.json
+!fictional-sample.json
+
+# ---- Next.js ----
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+.env*
+
+# ---- Editor / OS noise ----
+.vscode/
+.DS_Store
