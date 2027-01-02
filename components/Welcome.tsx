@@ -4,6 +4,7 @@ import type { LoadError } from '@/lib/loader';
 import BasemapSwitch from './BasemapSwitch';
 import { Logo } from './icons';
 import RoadVideo from './RoadVideo';
+import VideoGuide from './VideoGuide';
 
 type Props = {
   progress: string;
@@ -63,6 +64,8 @@ export default function Welcome({ progress, error, dragging, onFiles, onBack }: 
 
         <ExportHelp key={error?.settings ? 'open' : 'closed'} open={Boolean(error?.settings)} />
       </div>
+
+      <VideoGuide />
     </main>
   );
 }
@@ -89,7 +92,7 @@ function ErrorBox({ error }: { error: LoadError }) {
 function ExportHelp({ open }: { open: boolean }) {
   return (
     <details className="export-help" open={open}>
-      <summary>How to get your Timeline file</summary>
+      <summary>Written steps for Android and iPhone</summary>
       <h3>Android</h3>
       <ol>
         <li>Open the phone’s Settings, not Google Maps.</li>

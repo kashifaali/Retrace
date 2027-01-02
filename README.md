@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # Retrace
 
 A private viewer for your Google Maps Timeline: an interactive map, a dashboard, a
@@ -39,6 +38,8 @@ Google now stores Timeline on your phone. A Google Takeout download may contain 
 
 - **Android:** phone Settings > Location > Location services > Timeline > Export Timeline data
 - **iPhone:** Google Maps > your picture > Settings > Personal content > Export Timeline data
+
+The start screen also has a 46-second video guide for Android, hosted on YouTube.
 
 Menu names vary between versions. Copy the saved `.json` file to this computer. If you
 used more than one phone, export from each and select all the files together.
@@ -84,15 +85,18 @@ Gaps of more than 10 minutes or 5 km inside a recorded journey are also dashed w
 - Your file is read in the browser tab and kept in memory only. Reloading clears it. The
   Next.js server only delivers the page; there is no API route and nothing is uploaded.
 - A Content Security Policy in `next.config.ts` makes the browser block every request
-  except those to this local server and to the three outside sources below.
+  except those to this local server and to the outside sources below.
 - **Map images come from outside.** Satellite (the default) uses Esri World Imagery, and
   Streets uses OpenStreetMap. The provider in use receives your IP address, the page's
   origin (such as `http://localhost:3200`) and the map areas you view, which can hint at
   where you have been. Your Timeline file is not sent.
 - **The start screen video comes from outside too.** It is streamed from Mixkit, which
   receives your IP address and the page's origin, but nothing about your Timeline.
+- **The video guide** loads from YouTube's `youtube-nocookie.com` address only when you click
+  it. YouTube then receives your IP address and the page's origin.
 - Choose "Off" for the map background to load neither map images nor the video. The app
-  then makes no outside requests at all. The choice is remembered for your next visit.
+  then makes no outside requests at all, unless you play the video
+  guide. The choice is remembered for your next visit.
 - The browser stores one setting: the chosen map background.
 - The npm scripts turn off Next.js telemetry.
 - `.gitignore` excludes ZIPs, Takeout folders and every JSON file except the project's own
@@ -112,6 +116,7 @@ app/                    page, layout, fonts and global styles
 components/
   TimelineApp.tsx       loads files, switches between start screen and dashboard
   Welcome.tsx           start screen, file picker and errors
+  VideoGuide.tsx        YouTube guide to exporting a Timeline
   RoadVideo.tsx         video behind the start screen
   Dashboard.tsx         filter, selection and playback state
   TopBar.tsx            Map and Insights tabs, open file
@@ -144,6 +149,3 @@ npm test
 npm run typecheck
 npm run lint
 ```
-=======
-# Retrace
->>>>>>> origin/main
